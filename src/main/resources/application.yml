@@ -1,0 +1,43 @@
+spring:
+  application:
+    name: gateway-service
+
+  # Pull remaining config from the Config Server
+  # 'optional:' means the app still starts if the config server is unreachable
+  config:
+    import: optional:configserver:http://localhost:8888
+
+  cloud:
+    gateway:
+      mvc:
+        routes:
+          - id: auth-service
+            uri: http://localhost:8082
+            predicates:
+              - Path=/auth/**
+
+          - id: account-service
+            uri: http://localhost:8081
+            predicates:
+              - Path=/api/**
+
+server:
+  port: 8080
+
+# JWT secret – must match the value in auth-service
+jwt:
+  secret: dGhpcyBpcyBhIHNlY3JldCBrZXkgZm9yIGp3dCBzaWduaW5n
+
+# Role-based access rules.
+# Maps Ant-style path patterns to the role required to access them.
+# ADMIN automatically passes every rule.
+security:
+  route-roles:
+    "/api/admin/**": ADMIN
+    "/api/**": USER
+
+# Eureka — fallback in case Config Server is unavailable at startup
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
