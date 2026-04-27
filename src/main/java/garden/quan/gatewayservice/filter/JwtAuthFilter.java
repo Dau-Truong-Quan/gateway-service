@@ -46,7 +46,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
         String path = request.getRequestURI();
 
-        // Pass through: login endpoint and CORS pre-flights
+        // Pass through: all auth endpoints and CORS pre-flights
         if (path.startsWith("/auth/") || "OPTIONS".equalsIgnoreCase(request.getMethod())) {
             chain.doFilter(request, response);
             return;
