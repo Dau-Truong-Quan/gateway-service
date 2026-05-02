@@ -46,12 +46,22 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
         String path = request.getRequestURI();
 
-        // Pass through: all auth endpoints and CORS pre-flights
+        // Pass through: auth endpoints and CORS pre-flights always bypass JWT checks.
         if (path.startsWith("/auth/") || "OPTIONS".equalsIgnoreCase(request.getMethod())) {
             chain.doFilter(request, response);
             return;
         }
 
+        // Check role requirement first. Paths mapped to NONE (or not mapped at all)
+        // are public and pass through without a token — the downstream service
+        // enforces its own fine-grained security on writes.
+        String requiredRole = findRequiredRole(path);
+        if (requiredRole == null || "NONE".equalsIgnoreCase(requiredRole)) {
+            chain.doFilter(request, response);
+            return;
+        }
+
+        // Role required — validate Bearer token.
         String authHeader = request.getHeader("Authorization");
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             sendUnauthorized(response, "Missing or invalid Authorization header");
@@ -68,16 +78,13 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
             String userRole = claims.get("role", String.class);
 
-            // Role check: find first matching pattern; ADMIN passes everything.
-            String requiredRole = findRequiredRole(path);
-            if (requiredRole != null
-                    && !"ADMIN".equals(userRole)
-                    && !requiredRole.equals(userRole)) {
+            // ADMIN passes every role check.
+            if (!"ADMIN".equals(userRole) && !requiredRole.equals(userRole)) {
                 sendForbidden(response, "Insufficient role: " + requiredRole + " required");
                 return;
             }
 
-            // Forward the verified identity to downstream services
+            // Forward the verified identity to downstream services.
             request.setAttribute("X-User-Id", claims.getSubject());
             request.setAttribute("X-User-Role", userRole);
             chain.doFilter(request, response);

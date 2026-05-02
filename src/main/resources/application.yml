@@ -9,12 +9,26 @@ spring:
 
   cloud:
     gateway:
-      mvc:
-        routes:
+      server:
+        webmvc:
+          routes:
           - id: auth-service
             uri: http://localhost:8082
             predicates:
               - Path=/auth/**
+
+          # Content-service routes must appear before the account-service catch-all
+          # so Spring Cloud Gateway matches them first.
+          - id: content-service
+            uri: http://localhost:8083
+            predicates:
+              - Path=/api/plants/**,/api/journal/**,/api/gallery/**,/api/services/**,/api/stats
+
+          # Storage-service must also appear before the account-service catch-all.
+          - id: storage-service
+            uri: http://localhost:8084
+            predicates:
+              - Path=/api/files/**
 
           - id: account-service
             uri: http://localhost:8081
@@ -33,6 +47,17 @@ jwt:
 # ADMIN automatically passes every rule.
 security:
   route-roles:
+    # Content reads are public — no token required.
+    # These must be listed before the /api/** USER catch-all (LinkedHashMap preserves order).
+    "/api/plants/**": NONE
+    "/api/journal/**": NONE
+    "/api/gallery/**": NONE
+    "/api/services/**": NONE
+    "/api/stats": NONE
+    # Storage reads are public so <img src> tags work; the gateway is method-agnostic
+    # so this also lets uploads through unauthenticated — tighten to USER once the
+    # frontend attaches tokens to image fetches.
+    "/api/files/**": NONE
     "/api/admin/**": ADMIN
     "/api/**": USER
 
